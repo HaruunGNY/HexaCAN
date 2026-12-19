@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HexaCAN · CAN arayüzü</title>
+<link rel="stylesheet" href="/web/stil.css">
+</head>
+<body>
+<header>
+  <div class="marka">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 2 28 9v14l-12 7L4 23V9z" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 9l6 3.5v7L16 23l-6-3.5v-7z" fill="currentColor"/></svg>
+    <div><b>HexaCAN</b><small>STM32 + 2×MCP2515 çift hat CAN teşhis arayüzü</small></div>
+  </div>
+  <nav id="sekmeler">
+    <button data-sekme="genel" class="secili">Genel</button>
+    <button data-sekme="karisim">Karışım</button>
+    <button data-sekme="beyinler">Beyinler</button>
+    <button data-sekme="canli">Canlı veri</button>
+    <button data-sekme="izleyici">CAN izleyici</button>
+    <button data-sekme="lpg">LPG / Keşif</button>
+    <button data-sekme="olaylar">Olaylar <span id="olay-sayi" class="rozet gizli"></span></button>
+  </nav>
+  <div id="baglanti-ozet" class="baglanti-ozet"></div>
+</header>
+
+<main>
+  <!-- GENEL -->
+  <section id="genel" class="sekme secili">
+    <div class="kart baglanti-kart">
+      <div class="kart-bas"><h2>Adaptör</h2><span id="baglanti-durum" class="etiket"></span></div>
+      <p id="baglanti-mesaj" class="soluk"></p>
+      <div class="dugmeler">
+        <select id="port-sec"><option value="">Otomatik (COM23 / ilk FTDI)</option></select>
+        <button id="d-baglan" class="ana">Bağlan</button>
+        <button id="d-demo">Demo (simülatör)</button>
+        <button id="d-kes">Bağlantıyı kes</button>
+        <button id="d-hat-bul">Hatları yeniden bul</button>
+        <button id="d-kayit">Kaydı başlat</button>
+        <label class="anahtar"><input type="checkbox" id="otomatik" checked> Bağlanınca otomatik teşhis</label>
+      </div>
+      <p id="kayit-bilgi" class="soluk kucuk"></p>
+    </div>
+
+    <div id="hat-kartlari" class="izgara iki"></div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>Öne çıkanlar</h2></div>
+      <div id="one-cikanlar"></div>
+    </div>
+  </section>
+
+  <!-- KARIŞIM -->
+  <section id="karisim" class="sekme">
+    <div id="k-uyari" class="kart uyari gizli">
+      <span id="k-uyari-metin"></span>
+      <button id="k-baglan" class="gizli" data-karisim="baglan">Bağlan</button>
+    </div>
+
+    <div id="k-hukum" class="kart hukum bekliyor">
+      <div class="hukum-sol">
+        <span class="soluk kucuk">Şu anki karışım</span>
+        <div class="hukum-baslik"><span id="k-baslik">Veri bekleniyor</span> <span id="k-yuzde" class="hukum-yuzde"></span></div>
+        <p id="k-aciklama" class="hukum-aciklama"></p>
+      </div>
+      <div class="hukum-sag">
+        <span class="soluk kucuk">Araç şu an hangi yakıtta?</span>
+        <div class="secmeli" id="k-yakit">
+          <button data-karisim="yakit" data-yakit="lpg">LPG</button>
+          <button data-karisim="yakit" data-yakit="benzin">Benzin</button>
+        </div>
+        <span class="soluk kucuk">Motor beyni bunu bilmiyor, sen seç.</span>
+      </div>
+    </div>
+
+    <div class="kart">
+      <div class="olcek" role="img" aria-label="Yakıt düzeltmesi ölçeği">
+        <div class="olcek-bolge zengin" style="flex:30"></div>
+        <div class="olcek-bolge normal" style="flex:20"></div>
+        <div class="olcek-bolge fakir" style="flex:30"></div>
+        <div id="k-isaret" class="olcek-isaret gizli"></div>
+      </div>
+      <div class="olcek-yazi"><span>−%40 · ZENGİN · beyin yakıt kısıyor</span><span>−%10 … +%10 normal</span><span>FAKİR · beyin yakıt ekliyor · +%40</span></div>
+    </div>
+
+    <div class="kutular">
+      <div class="kutu sabit"><div class="ad">Kısa yakıt düzeltmesi</div><div><span class="deger" id="k-stft">–</span><span class="birim">%</span></div><div class="alt">+ fakir · − zengin</div></div>
+      <div class="kutu sabit"><div class="ad">Ön O2 sensörü</div><div><span class="deger" id="k-o2">–</span><span class="birim">V</span></div><div class="alt" id="k-o2-alt">&nbsp;</div></div>
+      <div class="kutu sabit"><div class="ad">Devir</div><div><span class="deger" id="k-devir">–</span><span class="birim">d/dk</span></div><div class="alt" id="k-bolge">&nbsp;</div></div>
+      <div class="kutu sabit"><div class="ad">Manifold basıncı</div><div><span class="deger" id="k-map">–</span><span class="birim">kPa</span></div><div class="alt">hava basıncı ~87</div></div>
+      <div class="kutu sabit"><div class="ad">Motor suyu</div><div><span class="deger" id="k-su">–</span><span class="birim">°C</span></div><div class="alt">normal 85…97</div></div>
+      <div class="kutu sabit"><div class="ad">Motor yükü</div><div><span class="deger" id="k-yuk">–</span><span class="birim">%</span></div><div class="alt" id="k-hiz">&nbsp;</div></div>
+      <div class="kutu sabit"><div class="ad">Uzun düzeltme (ham)</div><div><span class="deger" id="k-ltft">–</span></div><div class="alt">eksi: beyin kalıcı kısıyor</div></div>
+      <div class="kutu sabit"><div class="ad">Yakıt sistemi</div><div class="k-metin" id="k-dongu">–</div><div class="alt">ölçüm kapalı döngüde</div></div>
+    </div>
+
+    <div class="izgara iki k-grafikler">
+      <div class="grafik" id="k-grafik-06"><div class="kart-bas"><b>Kısa yakıt düzeltmesi</b><span class="soluk kucuk">% · yeşil bant normal</span><span class="soluk kucuk" data-son style="margin-left:auto"></span></div><canvas></canvas></div>
+      <div class="grafik" id="k-grafik-14"><div class="kart-bas"><b>Ön O2 sensörü</b><span class="soluk kucuk">V · 0,2 altı fakir, 0,6 üstü zengin</span><span class="soluk kucuk" data-son style="margin-left:auto"></span></div><canvas></canvas></div>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>Bölgelere göre ortalama</h2>
+        <span class="soluk kucuk" id="k-ozet"></span>
+        <button data-karisim="sifirla" style="margin-left:auto">Ölçümü sıfırla</button></div>
+      <div class="tablo-kap"><table class="izleyici-tablo k-tablo">
+        <thead><tr><th>Bölge</th><th>LPG</th><th>Benzin</th><th>LPG − benzin</th><th id="k-ref-bas"></th></tr></thead>
+        <tbody id="k-bolgeler"></tbody></table></div>
+      <p class="soluk kucuk">Ayar değişince "Ölçümü sıfırla"ya bas, sonra aynı bölgeleri yeniden ölç. Bir bölgenin hükmü için en az 15 örnek gerekir.</p>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>Ustaya söylenecekler</h2></div>
+      <ul id="k-yorumlar" class="ozet-liste"></ul>
+      <p class="soluk kucuk">Bu cümleler ölçümden çıkan yönlendirmedir, kesin teşhis değildir.</p>
+    </div>
+
+    <div id="k-demo" class="kart gizli">
+      <div class="kart-bas"><h2>Simülatör senaryosu</h2><span class="soluk kucuk">Araç bağlı değil, değerler uydurma. Sürüş döngüsü dakikada bir döner: rölanti, yüksüz gaz, hafif ve orta yük.</span></div>
+      <div class="secmeli" id="k-senaryolar"></div>
+    </div>
+
+    <p class="soluk kucuk">Bu ekran motor beynine OBD sorusu sorar. Araçta OBD'den soru soran başka bir cihaz (ör. OBD'li LPG beyni) varsa ölçüm bitince adaptörü çıkar: hatta iki soru soran olması onu susturabilir. <span id="k-dosya"></span></p>
+  </section>
+
+  <!-- BEYİNLER -->
+  <section id="beyinler" class="sekme">
+    <div class="arac-cubugu">
+      <label class="anahtar"><input type="checkbox" id="bilgi-goster"> "Test tamamlanmadı" kayıtlarını da göster (arıza değil)</label>
+    </div>
+    <div id="beyin-listesi"></div>
+    <div class="kart">
+      <div class="kart-bas"><h2>Bulunamayanlar</h2></div>
+      <div id="bulunamayanlar"></div>
+    </div>
+  </section>
+
+  <!-- CANLI VERİ -->
+  <section id="canli" class="sekme">
+    <div id="canli-uyari" class="kart uyari gizli"></div>
+    <div class="kart-bas ust"><h2>Motor beyni canlı verileri</h2><span id="yakit-sistemi" class="etiket"></span></div>
+    <div id="canli-kutular" class="kutular"></div>
+    <div class="kart-bas ust"><h2>Grafikler</h2><span class="soluk kucuk">Kutulara tıklayarak grafiğe ekle / çıkar · son 2 dakika</span></div>
+    <div id="grafikler" class="izgara iki"></div>
+  </section>
+
+  <!-- İZLEYİCİ -->
+  <section id="izleyici" class="sekme">
+    <div class="arac-cubugu">
+      <div class="secmeli" id="izleyici-kanal">
+        <button data-kanal="1" class="secili">Kanal 1</button>
+        <button data-kanal="2">Kanal 2</button>
+      </div>
+      <input id="izleyici-suz" placeholder="Kimlik ya da gönderen süz (ör. 0810, 4000)">
+      <button id="izleyici-dur">Duraklat</button>
+      <span id="izleyici-bilgi" class="soluk"></span>
+    </div>
+    <div class="tablo-kap">
+      <table class="izleyici-tablo">
+        <thead><tr><th>Kimlik</th><th>Gönderen</th><th>Hz</th><th>Adet</th><th>Veri (son 1 sn'de değişen baytlar renkli)</th><th>Son</th></tr></thead>
+        <tbody id="izleyici-govde"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- LPG / KEŞİF -->
+  <section id="lpg" class="sekme">
+    <div class="kart">
+      <div class="kart-bas"><h2>Bu ekran ne işe yarar?</h2></div>
+      <ul class="ozet-liste">
+        <li><b>İşaretli kayıt:</b> iki hattın bütün mesajları kaydedilir; olay anlarına (LPG'ye geçiş, ötme, benzine dönüş) işaret konur. Kayıt bitince işaret çevresinde değişen mesajlar ve baytlar listelenir.</li>
+        <li><b>Benzin ↔ LPG karşılaştırması:</b> bulunan bütün veri adreslerinin iki ayrı anda alınmış görüntüsü karşılaştırılır; sadece LPG'de değişen değerler öne çıkar.</li>
+        <li><b>Keşif:</b> derin tarama sonuçları (beyinler, veri adresleri) burada görünür.</li>
+      </ul>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>İşaretli kayıt</h2><span id="kayit-durum" class="etiket"></span>
+        <span class="soluk kucuk">LPG denemesi sırasında iki hattın bütün mesajları ve bulunan veri adresleri kaydedilir; olay anlarına işaret koy.</span></div>
+      <div class="dugmeler">
+        <button data-deney="kayit_baslat" class="ana">Kaydı başlat</button>
+        <button data-deney="isaret" data-etiket="LPG düğmesi">LPG düğmesine bastım</button>
+        <button data-deney="isaret" data-etiket="Röle attı">Röle attı</button>
+        <button data-deney="isaret" data-etiket="Ötme başladı">Ötüyor</button>
+        <button data-deney="isaret" data-etiket="Benzine döndü">Benzine döndü</button>
+        <button data-deney="kayit_bitir">Bitir ve incele</button>
+      </div>
+      <div id="isaretler" class="soluk kucuk"></div>
+      <div id="analiz"></div>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>Benzin ↔ LPG karşılaştırması</h2><span id="goruntu-durum" class="soluk kucuk"></span></div>
+      <p class="soluk kucuk">Bulunan bütün veri adresleri 3 kez okunur. Sıra: motor ısınmış, benzinde → LPG düğmesine bas, ötmeye başlayınca → benzine dön.</p>
+      <div class="dugmeler">
+        <button data-deney="goruntu" data-etiket="Benzin">1. Benzin</button>
+        <button data-deney="goruntu" data-etiket="LPG denemesi">2. LPG denemesi</button>
+        <button data-deney="goruntu" data-etiket="Benzin 2">3. Benzin 2</button>
+        <button data-deney="goruntu_sifirla">Yeni karşılaştırma</button>
+      </div>
+      <div class="ilerleme gizli" id="goruntu-ilerleme"><div></div></div>
+      <div id="karsilastirma"></div>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>Derin tarama</h2><span id="tarama-tarih" class="soluk kucuk"></span></div>
+      <div id="tarama-kanallar"></div>
+      <details><summary class="soluk kucuk">Adımları seç</summary><div id="tarama-adimlar" class="adim-liste"></div></details>
+      <div id="bulgular" class="olay-listesi bulgu-akisi"></div>
+    </div>
+
+    <div class="kart">
+      <div class="kart-bas"><h2>Bulunan veri adresleri</h2>
+        <div class="secmeli" id="beyin-sec"></div>
+        <input id="did-suz" placeholder="süz: adres, değer ya da anlam">
+        <label class="anahtar"><input type="checkbox" id="did-anlamli"> sadece anlamı bilinenler</label></div>
+      <div class="tablo-kap"><table class="izleyici-tablo did-tablo">
+        <thead><tr><th>Adres</th><th>Anlam</th><th>Değer</th><th>Ham cevap</th></tr></thead>
+        <tbody id="did-govde"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- OLAYLAR -->
+  <section id="olaylar" class="sekme">
+    <div class="kart"><div id="olay-listesi" class="olay-listesi"></div></div>
+  </section>
+</main>
+
+<footer><span id="saat"></span> · <span id="akis-durum">bağlanıyor…</span></footer>
+<script src="/web/app.js"></script>
+</body>
+</html>

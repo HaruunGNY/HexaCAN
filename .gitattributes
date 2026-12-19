@@ -1,0 +1,7 @@
+* text=auto
+*.bat text eol=crlf
+*.png binary
+
+# ST'nin HAL / CMSIS kütüphaneleri: dil istatistiğine sayılmasın
+firmware/Drivers/** linguist-vendored
+arayuz/ornek/** linguist-generated

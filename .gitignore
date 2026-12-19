@@ -1,0 +1,20 @@
+# Araç kayıtları kişisel veri: herkese açık depoya gitmesin.
+raporlar/
+
+# Eski prototipler ve derlenmiş yazılım (yerelde kalır; .elf dosyaları Releases'a konur)
+yazilim/
+stm32_slcan/
+firmware/Debug/
+firmware/Release/
+*.elf
+*.bin
+*.map
+
+# Python
+__pycache__/
+*.pyc
+
+# Yerel ayarlar
+.claude/
+*.log
+node_modules/
