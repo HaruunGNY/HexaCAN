@@ -17,6 +17,13 @@
   <img src="docs/img/arayuz_genel.png" width="860" alt="HexaCAN masaüstü arayüzü: iki CAN hattı, beyinler ve hata kodları">
 </p>
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=6JFl6HPZ9y0">
+    <img src="https://img.youtube.com/vi/6JFl6HPZ9y0/maxresdefault.jpg" width="640" alt="HexaCAN tanıtım videosu (YouTube)">
+  </a><br>
+  ▶️ <a href="https://www.youtube.com/watch?v=6JFl6HPZ9y0"><b>Tanıtım videosunu izle</b></a> &nbsp;·&nbsp; <em>Watch the demo video</em>
+</p>
+
 ---
 
 ## Türkçe
