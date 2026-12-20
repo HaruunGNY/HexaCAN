@@ -38,15 +38,77 @@ bulunduğu hızlı hat ile gösterge, klima, radyo ve park sensörünün bulundu
                                                                └─SPI─► MCP2515 ─► gövde CAN  50 kbit/s (pin 1/9)
 ```
 
-### Hızlı başlangıç
+### Kurulum
 
-1. Adaptör yazılımını derleyip yükle (bağlantı şeması ve adımlar: [`firmware/README.md`](firmware/README.md)).
-2. Python bağımlılığını kur: `pip install -r requirements.txt`
-3. Adaptörü USB ile bilgisayara, OBD fişiyle araca bağla, kontağı aç.
-4. `python arayuz/sunucu.py` çalıştır (Windows'ta `arayuz.bat`). Tarayıcı http://127.0.0.1:8765 adresinde açılır.
-   Seri port otomatik bulunur (ilk FTDI cihazı) ya da `--port COM5` ile verilir.
+**Gerekenler:** STM32F407 Discovery, 2 × MCP2515 modülü, FT232RL USB–seri dönüştürücü, OBD-II erkek fiş
+(bağlantı şeması: [`firmware/README.md`](firmware/README.md)) ve Python 3.9 veya üstü.
 
-Seçenekler: `--port COM5`, `--adres 8765` (web portu), `--tarayici-acma` (tarayıcıyı açma).
+#### 1. Adaptör yazılımı (bir kez)
+
+1. [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html)'yi kur (Windows ve Linux sürümü var).
+2. *File → Import → Existing Projects into Workspace* → `firmware` klasörünü seç → derle (Debug).
+3. Discovery kartını ST-LINK USB'sinden bağla ve yükle:
+   - **Windows:** `firmware\yukle.bat` ya da IDE'den *Run*.
+   - **Linux:** IDE'den *Run* ya da STM32CubeProgrammer ile
+     `STM32_Programmer_CLI -c port=SWD mode=UR -w Debug/obd2.elf -v -rst`.
+
+Yükleme bitince karttaki LED'ler yanıp söner; kart artık FT232 üzerinden bir seri port olarak görünür.
+
+#### 2. Masaüstü arayüzü
+
+**Windows**
+
+```powershell
+git clone https://github.com/HaruunGNY/HexaCAN.git
+cd HexaCAN
+pip install -r requirements.txt
+```
+
+FT232 sürücüsü Windows'ta genelde kendiliğinden kurulur; Aygıt Yöneticisi'nde *USB Serial Port (COMx)* olarak
+görünmelidir. Görünmüyorsa FTDI'nin [VCP sürücüsünü](https://ftdichip.com/drivers/vcp-drivers/) kur.
+
+**Linux** (Ubuntu / Debian örneği)
+
+```bash
+sudo apt install python3 python3-venv git
+git clone https://github.com/HaruunGNY/HexaCAN.git
+cd HexaCAN
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+sudo usermod -aG dialout $USER      # seri porta erişim izni; ardından oturumu kapatıp aç
+```
+
+FT232 sürücüsü çekirdekte hazırdır; adaptör `/dev/ttyUSB0` olarak görünür (`ls /dev/ttyUSB*` ile bak).
+
+### Kullanım
+
+1. Adaptörü USB ile bilgisayara, OBD fişiyle araca bağla. **Kontağı aç** (hatlarda trafik ancak kontak açıkken olur).
+2. Arayüzü başlat:
+   - **Windows:** `arayuz.bat` dosyasına çift tıkla.
+   - **Linux:** `./arayuz.sh`
+3. Tarayıcı http://127.0.0.1:8765 adresinde açılır. Adaptör otomatik bulunur (ilk FTDI seri port) ve iki hat
+   **sadece dinleme** modunda tanınır; "Bağlanınca otomatik teşhis" açıksa ardından beyinler okunur.
+4. Sekmeler:
+   - **Genel:** adaptör ve hat durumu, bulunan beyinler, öne çıkan arızalar.
+   - **Beyinler:** her beynin parça / yazılım numaraları ve hata kodları. Hata kodunu silmek için *Kodları sil*
+     (onay ister, sadece motor kapalıyken).
+   - **Karışım:** motoru çalıştır; kısa yakıt düzeltmesi ve O2 sensörüne göre bölge bölge zengin / fakir hükmü.
+   - **Canlı veri**, **CAN izleyici**, **LPG / Keşif**, **Olaylar.**
+5. Kapatmak için arayüzün açıldığı pencerede **Ctrl+C**.
+
+Seçenekler (her iki sistemde aynı, başlatma komutunun sonuna eklenir):
+
+| Seçenek | Anlamı |
+|---|---|
+| `--port COM5` / `--port /dev/ttyUSB1` | seri portu elle ver (otomatik bulunamazsa) |
+| `--adres 8766` | web arayüzünün portu (varsayılan 8765) |
+| `--tarayici-acma` | tarayıcıyı otomatik açma |
+
+**Sorun çıkarsa**
+
+- *"FTDI seri port bulunamadı":* USB kablosunu ve sürücüyü kontrol et; Linux'ta `dialout` grubuna eklendikten sonra
+  oturumu kapatıp açmayı unutma.
+- *Hat "bağlı değil":* kontak açık mı, OBD fişi tam oturdu mu? Gövde hattı (pin 1/9) bazı araçlarda yoktur.
+- *Port kullanımda:* aynı adaptörü kullanan başka bir program (ör. başka bir teşhis yazılımı) açıksa kapat.
 
 ### Masaüstü arayüzü
 
@@ -63,7 +125,7 @@ karşılaştırması, derin tarama sonuçları), **Olaylar** (olay günlüğü).
 
 ### Komut satırı araçları
 
-Bütün araçlar `raporlar/` klasörüne CSV / JSON yazar (otomatik oluşur, git'e girmez) ve Ctrl+C ile durur.
+Bütün araçlar `raporlar/` klasörüne CSV / JSON yazar (otomatik oluşur, git'e girmez) ve Ctrl+C ile durur. Linux'ta `python` yerine `.venv/bin/python` yaz.
 
 | Komut | Ne yapar |
 |---|---|
@@ -139,15 +201,64 @@ body computer, and the body bus with the instrument cluster, climate panel, radi
                                                               └─SPI─► MCP2515 ─► body CAN  50 kbit/s (pins 1/9)
 ```
 
-### Quick start
+### Installation
 
-1. Build and flash the firmware ([`firmware/README.md`](firmware/README.md) has the wiring and steps).
-2. Install the Python dependency: `pip install -r requirements.txt`
-3. Connect the adapter to the PC over USB and to the car's OBD port, ignition on.
-4. Run `python arayuz/sunucu.py` (Windows: `arayuz.bat`). The browser opens at http://127.0.0.1:8765.
-   The serial port is found automatically (first FTDI device) or set with `--port COM5`.
+**You need:** an STM32F407 Discovery, 2 × MCP2515 modules, an FT232RL USB–serial converter, an OBD-II male plug
+(wiring: [`firmware/README.md`](firmware/README.md)) and Python 3.9 or newer.
 
-Options: `--port COM5`, `--adres 8765` (web port), `--tarayici-acma` (don't open the browser).
+#### 1. Adapter firmware (once)
+
+1. Install [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html) (Windows and Linux).
+2. *File → Import → Existing Projects into Workspace* → select the `firmware` folder → build (Debug).
+3. Connect the Discovery board via its ST-LINK USB and flash:
+   - **Windows:** `firmware\yukle.bat` or *Run* from the IDE.
+   - **Linux:** *Run* from the IDE, or with STM32CubeProgrammer:
+     `STM32_Programmer_CLI -c port=SWD mode=UR -w Debug/obd2.elf -v -rst`.
+
+#### 2. Desktop interface
+
+**Windows**
+
+```powershell
+git clone https://github.com/HaruunGNY/HexaCAN.git
+cd HexaCAN
+pip install -r requirements.txt
+```
+
+The FT232 driver usually installs itself; the adapter shows up as *USB Serial Port (COMx)* in Device Manager.
+If not, install FTDI's [VCP driver](https://ftdichip.com/drivers/vcp-drivers/).
+
+**Linux** (Ubuntu / Debian example)
+
+```bash
+sudo apt install python3 python3-venv git
+git clone https://github.com/HaruunGNY/HexaCAN.git
+cd HexaCAN
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+sudo usermod -aG dialout $USER      # serial port access; log out and back in afterwards
+```
+
+The FT232 driver is built into the kernel; the adapter appears as `/dev/ttyUSB0`.
+
+### Usage
+
+1. Connect the adapter to the PC over USB and to the car's OBD port. **Ignition on** (the buses are only active then).
+2. Start the interface:
+   - **Windows:** double-click `arayuz.bat`.
+   - **Linux:** `./arayuz.sh`
+3. The browser opens at http://127.0.0.1:8765. The adapter is found automatically (first FTDI serial port) and both
+   buses are detected in **listen-only** mode; with "Bağlanınca otomatik teşhis" ticked, the ECUs are read next.
+4. Tabs: **Genel** (overview), **Beyinler** (ECUs and trouble codes; *Kodları sil* clears codes with confirmation,
+   engine off only), **Karışım** (engine running: fuel-mixture verdict per region), **Canlı veri**, **CAN izleyici**,
+   **LPG / Keşif**, **Olaylar**.
+5. Stop with **Ctrl+C** in the window the interface was started from.
+
+Options (append to the start command): `--port COM5` or `--port /dev/ttyUSB1` (set the serial port by hand),
+`--adres 8766` (web port, default 8765), `--tarayici-acma` (don't open the browser).
+
+**Troubleshooting:** *"FTDI seri port bulunamadı"* means no adapter was found: check the cable and driver, and on
+Linux log out and back in after joining `dialout`. A bus shown as *"bağlı değil"*: is the ignition on and the plug
+fully seated?
 
 ### Desktop interface
 
@@ -164,7 +275,7 @@ http://127.0.0.1:8765/?sekme=karisim.
 
 ### Command-line tools
 
-All tools write CSV / JSON into `raporlar/` (created automatically, ignored by git) and stop with Ctrl+C.
+All tools write CSV / JSON into `raporlar/` (created automatically, ignored by git) and stop with Ctrl+C. On Linux use `.venv/bin/python` instead of `python`.
 
 | Command | What it does |
 |---|---|
