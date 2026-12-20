@@ -1,5 +1,5 @@
 "use strict";
-/* Punto Evo CAN arayüzü: sunucudan (/api/akis) her 0,5 sn gelen anlık durumu çizer. */
+/* HexaCAN arayüzü: sunucudan (/api/akis) her 0,5 sn gelen anlık durumu çizer. */
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -45,7 +45,6 @@ function sekmeAc(ad) {
 
 /* ------------------------------------------------------------------ düğmeler */
 $("#d-baglan").addEventListener("click", () => gonder("/api/baglan", { port: $("#port-sec").value }));
-$("#d-demo").addEventListener("click", () => gonder("/api/baglan", { demo: true }));
 $("#d-kes").addEventListener("click", () => gonder("/api/kes"));
 $("#d-hat-bul").addEventListener("click", () => gonder("/api/hat_bul"));
 $("#d-kayit").addEventListener("click", () => gonder("/api/kayit", { ac: !(durum.son && durum.son.kayit.acik) }));
@@ -88,7 +87,7 @@ async function portlariYukle() {
     const portlar = await (await fetch("/api/portlar")).json();
     const sec = $("#port-sec");
     const deger = sec.value;
-    sec.innerHTML = '<option value="">Otomatik (COM23 / ilk FTDI)</option>' +
+    sec.innerHTML = '<option value="">Otomatik (ilk FTDI)</option>' +
       portlar.map((p) => `<option value="${esc(p.port)}">${esc(p.port)} — ${esc(p.aciklama)}${p.ftdi ? " (FTDI)" : ""}</option>`).join("");
     sec.value = deger;
   } catch { /* sunucu kapalı */ }
@@ -129,7 +128,7 @@ function baglantiCiz(s) {
   e.className = "etiket " + sinif;
   $("#baglanti-mesaj").textContent = [b.mesaj, b.port && `Port: ${b.port}`, b.surum && `Yazılım: ${b.surum}`].filter(Boolean).join(" · ");
   // Bağlıyken / bağlanırken "Bağlan" bağlantıyı kesip baştan kurar (~10 sn): yanlışlıkla basılmasın
-  $("#d-baglan").disabled = $("#d-demo").disabled = b.durum === "bagli" || b.durum === "baglaniyor";
+  $("#d-baglan").disabled = b.durum === "bagli" || b.durum === "baglaniyor";
   $("#d-baglan").textContent = b.durum === "bagli" ? "Bağlı" : b.durum === "baglaniyor" ? "Bağlanıyor…" : "Bağlan";
   $("#d-kes").disabled = b.durum !== "bagli" && b.durum !== "koptu";   // kopukken yeniden denemeyi durdurmak için
   $("#d-hat-bul").disabled = b.durum !== "bagli";
@@ -178,8 +177,8 @@ function hatKartlariCiz(s) {
         ${k.mod === "dinleme" ? '<div class="kaynak-not">Sadece dinleniyor: hatta hiçbir şey gönderilmiyor. Beyinleri okumak için Teşhis\'e geç.</div>' : ""}
         ${tarama && tarama.durum !== "bekliyor" ? `<div class="soluk kucuk">Tarama: ${esc(tarama.durum)} (%${tarama.ilerleme})${tarama.bulunan.length ? " · bulunan: " + tarama.bulunan.map((a) => "0x" + a.toString(16).toUpperCase().padStart(2, "0")).join(", ") : ""}</div>
           <div class="ilerleme"><div style="width:${tarama.ilerleme}%"></div></div>` : ""}
-      ` : `<div class="kaynak-not">Bu hat şu an bağlı değil. Aşağıdaki bilgiler son taramadan: ${esc(s.son_tarama_tarihi)}.
-          Canlı görmek için adaptörün kanalını ${esc(h.pinler)} pinlerine bağla ve "Hatları yeniden bul"a bas.</div>`}
+      ` : `<div class="kaynak-not">Bu hat şu an bağlı değil. Görmek için adaptörün kanalını ${esc(h.pinler)} pinlerine bağla
+          ve "Hatları yeniden bul"a bas.</div>`}
       <div class="modul-ozet">${h.moduller.map((m) => `<div class="modul-satir"><span class="adres">${m.adres}</span>
         <span class="ad">${esc(m.ad)}</span>${modulRozetleri(m)}</div>`).join("")}</div>
     </div>`;
@@ -207,7 +206,8 @@ function oneCikanlarCiz(s) {
   for (const k of s.kanallar) {
     if (k.koruma) bulgular.push({ sira: 0, html: `<div class="bulgu"><span class="kod">KORUMA</span><div>Kanal ${k.no} hatta hata gördü ve kendiliğinden dinlemeye döndü (${k.koruma} kez). Kabloları ve bağlantıyı kontrol et.</div></div>` });
   }
-  for (const b of s.bulunamayanlar) {
+  const canliHat = Object.values(s.hatlar).some((h) => h.canli);   // araca bağlı değilken araç notları gösterilmez
+  for (const b of canliHat ? s.bulunamayanlar : []) {
     bulgular.push({ sira: 3, html: `<div class="bulgu"><span class="kod">YOK</span><div><b>${esc(b.ad)}</b> bulunamadı<div class="soluk kucuk">${esc(b.not)}</div></div></div>` });
   }
   bulgular.sort((a, b) => a.sira - b.sira);
@@ -223,10 +223,11 @@ function beyinCiz() {
   durum.beyinImza = imza;
   const html = Object.entries(s.hatlar).map(([hat, h]) => `
     <div class="hat-baslik"><h2>${esc(h.ad)}</h2><span class="soluk">${esc(h.pinler)}</span>
-      <span class="etiket ${h.canli ? "iyi" : ""}">${h.canli ? "canlı okuma" : "son tarama: " + esc(s.son_tarama_tarihi)}</span></div>
-    ${h.moduller.length ? h.moduller.map((m) => beyinKarti(m, hat)).join("") : '<div class="kart soluk">Henüz okunmadı. Teşhis modunda "Beyinleri oku"ya bas.</div>'}`);
+      <span class="etiket ${h.canli ? "iyi" : ""}">${h.canli ? "canlı okuma" : "bağlı değil"}</span></div>
+    ${h.moduller.length ? h.moduller.map((m) => beyinKarti(m, hat)).join("")
+      : `<div class="kart soluk">${h.canli ? 'Henüz okunmadı. Teşhis modunda "Beyinleri oku"ya bas.' : "Bu hat bağlı değil."}</div>`}`);
   $("#beyin-listesi").innerHTML = html.join("");
-  $("#bulunamayanlar").innerHTML = s.bulunamayanlar.map((b) => `<div class="bulgu"><span class="kod">YOK</span><div><b>${esc(b.ad)}</b><div class="soluk kucuk">${esc(b.not)}</div></div></div>`).join("");
+  $("#bulunamayanlar").innerHTML = (Object.values(s.hatlar).some((h) => h.canli) ? s.bulunamayanlar : []).map((b) => `<div class="bulgu"><span class="kod">YOK</span><div><b>${esc(b.ad)}</b><div class="soluk kucuk">${esc(b.not)}</div></div></div>`).join("");
 }
 
 const KESINLIK = { kesin: ["kesin", "iyi"], yuksek: ["çok yüksek", "iyi"], muhtemel: ["büyük ihtimalle", "dikkat"], yeni: ["YENİ", "kotu"] };
@@ -239,7 +240,7 @@ function beyinKarti(m, hat) {
     <div class="kart-bas"><span class="etiket ana">${m.adres}</span><h3>${esc(m.ad)}</h3>
       <span class="etiket ${kSinif}" title="tanımlama kesinliği">${esc(kAd)}</span>
       <span class="soluk kucuk">${esc(m.detay)}</span>
-      <span style="margin-left:auto" class="soluk kucuk">${m.kaynak === "canli" ? "okundu " : "son tarama "}${esc(m.zaman)}</span></div>
+      <span style="margin-left:auto" class="soluk kucuk">okundu ${esc(m.zaman)}</span></div>
     <div class="ikili">
       <table class="kimlik-tablo">${m.kimlik.map((k) => `<tr><td>${esc(k.alan)}</td><td>${esc(k.deger)}</td></tr>`).join("") || '<tr><td colspan="2" class="soluk">kimlik okunamadı</td></tr>'}</table>
       <div>
@@ -411,19 +412,11 @@ function karisimCiz(s) {
     const aralik = x.dalgali ? ` · <span class="k-dalgali">değişken: ${yuzde(x.aralik[0])} … ${yuzde(x.aralik[1])}</span>` : "";
     return `<b>${yuzde(x.ort)}</b> <span class="etiket ${sinif}">${ad}</span> <span class="soluk kucuk">${x.n} örnek${aralik}</span>`;
   };
-  $("#k-ref-bas").textContent = k.referans_etiket;
   $("#k-bolgeler").innerHTML = k.bolgeler.map((b) => `<tr class="${b.kod === son.bolge && taze ? "k-simdi" : ""}"><td>${esc(b.ad)}</td>
-    <td>${hucre(b.lpg)}</td><td>${hucre(b.benzin)}</td><td>${b.fark == null ? "–" : yuzde(b.fark)}</td><td>${yuzde(b.referans)}</td></tr>`).join("");
+    <td>${hucre(b.lpg)}</td><td>${hucre(b.benzin)}</td><td>${b.fark == null ? "–" : yuzde(b.fark)}</td></tr>`).join("");
   $("#k-ozet").textContent = `${k.gecerli} geçerli örnek · toplam ${k.toplam}`;
   $("#k-yorumlar").innerHTML = k.yorumlar.map((y) => `<li>${esc(y)}</li>`).join("") || '<li class="soluk">Henüz yeterli ölçüm yok. Rölantide bekle, sonra yola çık.</li>';
   $("#k-dosya").textContent = k.dosya ? "Kayıt: " + k.dosya : "";
-
-  $("#k-demo").classList.toggle("gizli", !s.baglanti.demo);
-  const liste = $("#k-senaryolar");
-  if (s.baglanti.demo && !liste.children.length) {
-    liste.innerHTML = Object.entries(k.senaryolar).map(([a, ad]) => `<button data-karisim="senaryo" data-ad="${a}">${esc(ad)}</button>`).join("");
-  }
-  $$("#k-senaryolar button").forEach((x) => x.classList.toggle("secili", x.dataset.ad === k.senaryo));
 }
 
 async function karisimGrafik() {

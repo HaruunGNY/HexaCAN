@@ -32,7 +32,7 @@ gider / kanal 2'den gelir (ör. `2S2`, `2L`, `2T18DA40F1...`; cevaplar `2\r`, `2
 |---|---|
 | `S0`…`S6` | hız 10k … 500k |
 | `L` | **sadece dinleme** modunda aç (hatta hiçbir bit göndermez, ACK bile) |
-| `O` | **korumalı** normal modda aç: hata sayacı ilk arttığında dinleme moduna döner ve `!Krrtt` yazar |
+| `O` | **korumalı** normal modda aç: gönderim hata sayacı ilk arttığında ya da alım hata sayacı 8'e ulaşınca dinleme moduna döner (bekleyen gönderimler iptal edilir) ve `!Krrtt` yazar |
 | `l` | iç döngü (hatta hiçbir şey çıkmaz) |
 | `C` | kapat |
 | `tIIILDD…` / `TIIIIIIIILDD…` | 11 / 29 bit çerçeve gönder |
@@ -66,7 +66,7 @@ fast CAN (OBD pins 6/14, 500 kbit/s), channel 2 to body CAN (pins 1/9, 50 kbit/s
 above apply as they are.
 
 - `L` opens listen-only (never drives the bus, not even ACK); `O` opens protected normal mode, which drops back to
-  listen-only on the first error-counter increment.
+  listen-only on the first transmit error or when the receive error counter reaches 8 (pending transmissions are aborted).
 - `A0/A1/A2` automatic ISO-TP flow control, `M/m` per-channel filter for the PC link, `D` error counters.
 - **Build:** STM32CubeIDE → *Import → Existing Projects into Workspace* → this folder, build, flash with `yukle.bat`.
   Pins and clocks are in `obd2.ioc`; application code in `Core/Src/slcan_mcp.c` and `Core/Src/mcp2515.c`.

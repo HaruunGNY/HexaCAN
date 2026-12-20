@@ -1,10 +1,10 @@
 """
-Punto Evo CAN arayüzü - yerel web sunucusu.
+HexaCAN arayüzü - yerel web sunucusu.
 
-  python sunucu.py                 # adaptörü (COM23 ya da ilk FTDI) bulup bağlanır, tarayıcıyı açar
-  python sunucu.py --port COM23
-  python sunucu.py --demo          # araç olmadan: 21.10.2026 kayıtlarıyla simülatör
-  python sunucu.py --demo --tek    # simülatör, tek MCP2515 (sadece hızlı hat)
+  python sunucu.py                 # adaptörü (ilk FTDI seri port) bulup bağlanır, tarayıcıyı açar
+  python sunucu.py --port COM5
+
+(Simülatör, sahte.py, sadece otomatik testlerde kullanılır.)
 
 Tarayıcı: http://127.0.0.1:8765
 """
@@ -92,7 +92,10 @@ class Uygulama:
                 import serial
                 if not port:
                     adaylar = [p["port"] for p in portlari_listele() if p["ftdi"]]
-                    port = "COM23" if "COM23" in adaylar or not adaylar else adaylar[0]
+                    if not adaylar:
+                        raise RuntimeError("FTDI seri port bulunamadı: adaptörün USB kablosu takılı mı? "
+                                           "Başka bir port için --port COM5 gibi ver.")
+                    port = adaylar[0]
                 seri = serial.Serial(port, 1000000, timeout=0.02)
             self.karisim.klasor_ayarla(os.path.join(RAPOR, "simulator") if demo else RAPOR)
             self.baglanti.update(port=port, mesaj=f"{port} açıldı, adaptör tanınıyor…")
@@ -327,12 +330,6 @@ class Uygulama:
                     j["kaynak"] = "canli"
                     j["zaman"] = datetime.fromtimestamp(m["zaman"]).strftime("%H:%M:%S")
                     moduller.append(j)
-            else:
-                for adres, m in sorted(bilgi.SON_TARAMA[hat].items()):
-                    j = self._modul_json(hat, adres, m)
-                    j["kaynak"] = "son_tarama"
-                    j["zaman"] = bilgi.SON_TARAMA_TARIHI
-                    moduller.append(j)
             hatlar[hat] = {"ad": hb["ad"], "pinler": hb["pinler"], "kbps": hb["kbps"],
                            "canli": bool(canli), "kanal": canli[0] if canli else None,
                            "mod": canli[1].mod if canli else None, "moduller": moduller}
@@ -356,10 +353,7 @@ class Uygulama:
             "zaman": datetime.now().strftime("%H:%M:%S"), "baglanti": self.baglanti, "kanallar": kanallar,
             "hatlar": hatlar, "bulunamayanlar": bilgi.BULUNAMAYANLAR, "obd": obd,
             "olaylar": list(self.olaylar)[-60:], "kayit": {"acik": bool(self.kayit_yolu), "yol": self.kayit_yolu},
-            "son_tarama_tarihi": bilgi.SON_TARAMA_TARIHI,
-            "karisim": {**self.karisim.anlik(), "senaryo": self.senaryo,
-                        "senaryolar": {k: v["ad"] for k, v in sahte.SENARYOLAR.items()},
-                        "yakit_durum": obd["yakit"]},
+            "karisim": {**self.karisim.anlik(), "yakit_durum": obd["yakit"]},
         }
 
     def izleyici(self, no):
@@ -489,8 +483,6 @@ class Isleyici(BaseHTTPRequestHandler):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port")
-    ap.add_argument("--demo", action="store_true", help="araç olmadan simülatörle çalış")
-    ap.add_argument("--tek", action="store_true", help="simülatörde tek MCP2515 (sadece hızlı hat)")
     ap.add_argument("--adres", type=int, default=8765, help="web sunucusu portu")
     ap.add_argument("--tarayici-acma", action="store_true")
     a = ap.parse_args()
@@ -499,7 +491,7 @@ def main():
     sunucu.daemon_threads = True
     url = f"http://127.0.0.1:{a.adres}"
     print(f"Arayüz: {url}  (kapatmak için Ctrl+C)")
-    UYG.baglan(a.port, a.demo, a.tek)
+    UYG.baglan(a.port)
     if not a.tarayici_acma:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:

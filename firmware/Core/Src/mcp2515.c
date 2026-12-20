@@ -198,6 +198,24 @@ int mcp_mod(uint8_t mod)
   return mod_iste(mod);
 }
 
+int mcp_dinlemeye_gec(void)
+{
+  /* Koruma için normal moddan doğrudan sadece dinlemeye (ayar moduna uğramadan, bit zamanlaması zaten ayarlı).
+   * MCP2515 bekleyen gönderim bitmeden mod değiştirmez: hata yüzünden yeniden denenen çerçeve varsa geçiş
+   * gecikiyordu. ABAT (CANCTRL bit 4) bütün bekleyen gönderimleri iptal eder; mod geçince ABAT bırakılır. */
+  uint32_t t0 = HAL_GetTick();
+  while (HAL_GetTick() - t0 < 50) {
+    mcp_yaz(CANCTRL, MCP_MOD_DINLEME | 0x10);
+    if ((mcp_oku(CANSTAT) & 0xE0) == MCP_MOD_DINLEME && (mcp_oku(CANSTAT) & 0xE0) == MCP_MOD_DINLEME) {
+      mcp_yaz(CANCTRL, MCP_MOD_DINLEME);
+      kn->tx_bekliyor = 0;
+      return 1;
+    }
+  }
+  mcp_yaz(CANCTRL, MCP_MOD_DINLEME);
+  return mcp_mod(MCP_MOD_DINLEME);   /* olmadıysa eski yol: ayar modu üzerinden */
+}
+
 static void oku_dizi(uint8_t adres, uint8_t *b, int n)
 {
   cs_dusuk();

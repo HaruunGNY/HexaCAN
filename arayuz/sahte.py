@@ -42,6 +42,7 @@ SURUS = ((14, 700, 28, 0, 8, "rolanti"), (2, 1100, 40, 0, 12, None), (12, 2500, 
          (2, 1600, 17, 20, 0, "kesme"), (12, 1800, 42, 45, 25, "hafif"), (12, 2300, 62, 60, 45, "orta"),
          (6, 1200, 17, 30, 0, "kesme"))
 KAYITLAR = {"hizli": "can_kayit_20261021_183757.csv", "govde": "can_kayit_20261021_191451.csv"}
+MOTOR_CF_SINIRI = 15   # motor beyni uzun ISO-TP cevabında en çok bu kadar devam çerçevesi gönderiyor
 HIZ_KODU = {"hizli": "S6", "govde": "S2"}
 
 
@@ -280,13 +281,15 @@ class SahteAdaptor:
             return
         self._cerceve(kn, rx, bytes([0x10 | (len(cevap) >> 8), len(cevap) & 0xFF]) + cevap[:6])
         k.bekleyen_cf[adres] = cevap[6:]
-        if self.oto_fc:   # adaptör akış kontrolünü kendisi gönderir
-            self._cf_gonder(kn, k, adres)
+        if self.oto_fc and not (self.oto_fc == 2 and k.hat == "hizli" and adres == 0x10):
+            self._cf_gonder(kn, k, adres)   # adaptör akış kontrolünü kendisi gönderir (motor beyni 8 baytlık FC'yi yok sayar)
 
     def _cf_gonder(self, kn, k, adres):
         kalan = k.bekleyen_cf.pop(adres, b"")
         sira = 1
-        while kalan:
+        # Araçtaki motor beyni uzun cevapta 15 devam çerçevesinden sonra duruyor (19.12.2026 ölçümü)
+        sinir = MOTOR_CF_SINIRI if (k.hat == "hizli" and adres == 0x10) else None
+        while kalan and (sinir is None or sira <= sinir):
             self._cerceve(kn, 0x18DAF100 | adres, bytes([0x20 | (sira & 0xF)]) + kalan[:7])
             kalan, sira = kalan[7:], sira + 1
 
@@ -294,7 +297,10 @@ class SahteAdaptor:
         if not ext or not veri or self.kontak_kapali:
             return
         if (kimlik & 0xFFFF00FF) == 0x18DA00F1 and veri[0] == 0x30:     # bilgisayardan akış kontrolü
-            self._cf_gonder(kn, k, (kimlik >> 8) & 0xFF)
+            adres = (kimlik >> 8) & 0xFF
+            if k.hat == "hizli" and adres == 0x10 and len(veri) != 3:
+                return                                                 # motor beyni 8 baytlık FC'yi yok sayar
+            self._cf_gonder(kn, k, adres)
             return
         pci = veri[0] & 0x0F
         if veri[0] >> 4 != 0:
@@ -371,9 +377,11 @@ class SahteAdaptor:
             self.silinen.add(id(modul))
             return bytes([0x54])
         if sid == 0x19 and len(p) >= 2 and p[1] == 0x02:
+            maske = p[2] if len(p) >= 3 else 0xFF
             b = bytes([0x59, 0x02, 0xFF])
             for kod, ftb, durum in ([] if id(modul) in self.silinen else modul["dtc"]):
-                b += _dtc_bayt(kod) + bytes([ftb, durum])
+                if durum & maske:
+                    b += _dtc_bayt(kod) + bytes([ftb, durum])
             return b
         if sid == 0x01 and motor:
             return bytes([0x7F, 0x01, 0x11])

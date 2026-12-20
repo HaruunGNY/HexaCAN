@@ -156,6 +156,47 @@ class DtcSilme(unittest.TestCase):
             uyg.kes()
 
 
+class AracDavranisi(unittest.TestCase):
+    """19.12.2026'da araçta görülen iki durum."""
+
+    def test_motor_beyni_uzun_kod_listesi(self):
+        # Akü söküldükten sonra motor beyni ~100 "test tamamlanmadı" kaydı döndürüp 15. parçada kesiyor:
+        # bütün liste okunamazsa sadece gerçek arızalar (19 02 0D) istenmeli
+        motor = bilgi.SON_TARAMA["hizli"][0x10]
+        eski = motor["dtc"]
+        motor["dtc"] = [("U0001", 0x88, 0x08)] + [("P0201", 0x11, 0x40)] * 100
+        a, olaylar = kur(hat1="hizli", ikinci_mcp=False, motor_calisiyor=False)
+        try:
+            a.kanallar[1].mod_degistir("teshis")
+            w = teshis.TeshisIsci(a.kanallar[1], lambda m, s="bilgi": olaylar.append((s, m)))
+            self.assertEqual(w._dtc_oku(0x10), [("U0001", 0x88, 0x08)])
+            self.assertTrue(any("gerçek arızalar" in m for _, m in olaylar))
+            gonderilen = [v for _, k, v in a.s.gonderilen if k == 0x18DA10F1]
+            self.assertIn(bytes.fromhex("0319020D"), gonderilen)
+            w.durdur()
+        finally:
+            motor["dtc"] = eski
+            a.kapat()
+
+    def test_kendiliginden_sifirlanan_kanal_yeniden_acilir(self):
+        # MCP2515 kendiliğinden sıfırlanıp ayar moduna düşerse (hiç çerçeve gelmez) kanal önceki modunda açılmalı
+        a, olaylar = kur(hat1="hizli", ikinci_mcp=False)
+        try:
+            k = a.kanallar[1]
+            k.mod_degistir("teshis")
+            w = teshis.TeshisIsci(k, lambda m, s="bilgi": olaylar.append((s, m)))
+            a.s.kanallar[0].acik = 0          # simülatörde çip sıfırlandı (CANSTAT 0x80)
+            self.assertTrue(bekle(lambda: any("sıfırlanmış" in m for _, m in olaylar), 15))
+            self.assertTrue(bekle(lambda: k.mod == "teshis" and a.s.kanallar[0].acik == 1, 5))
+            # Çok sık olursa güvenlik için dinlemede kalır
+            w._yeniden_acilis = [time.time()] * 5
+            a.s.kanallar[0].acik = 0
+            self.assertTrue(bekle(lambda: k.mod == "dinleme" and a.s.kanallar[0].acik == 2, 15))
+            w.durdur()
+        finally:
+            a.kapat()
+
+
 class KarisimBirim(unittest.TestCase):
     def doldur(self, k, adet, devir, map_, stft, o2=0.4, t0=1000.0, yakit_kod=2, su=90):
         for i in range(adet):
@@ -307,7 +348,7 @@ class KarisimBirim(unittest.TestCase):
                        bir(x["su"]), bir(x["yuk"]), bir(x["hiz"]), None if d is None else int(d))
         for b in k.anlik(t)["bolgeler"]:
             self.assertEqual(b["lpg"]["hukum"], {"rolanti": "zengin"}.get(b["kod"], "fakir"), b)
-            self.assertEqual(b["lpg"]["ort"], karisim.REFERANS[b["kod"]])
+            self.assertEqual(b["lpg"]["ort"], {"rolanti": -12.7, "yuksuz": 15.7, "hafif": 24.3, "orta": 40.2}[b["kod"]])
         self.assertTrue(k.anlik(t)["bolgeler"][0]["lpg"]["dalgali"])
 
 
@@ -544,7 +585,6 @@ class Sunucu(unittest.TestCase):
         k = json.loads(self.al("/api/durum"))["karisim"]
         self.assertEqual(k["yakit"], "lpg")
         self.assertEqual([b["kod"] for b in k["bolgeler"]], ["rolanti", "yuksuz", "hafif", "orta"])
-        self.assertIn("zengin", k["senaryolar"])
         self.assertTrue(gonder({"islem": "yakit", "yakit": "benzin"})["tamam"])
         self.assertEqual(json.loads(self.al("/api/durum"))["karisim"]["yakit"], "benzin")
         self.assertTrue(gonder({"islem": "yakit", "yakit": "lpg"})["tamam"])
@@ -560,13 +600,14 @@ class Sunucu(unittest.TestCase):
         d = json.loads(self.al("/api/durum"))
         self.assertEqual(next(k for k in d["kanallar"] if k["no"] == 2)["mod"], "dinleme")
 
-    def test_son_tarama_gosterimi(self):
-        # Bağlı olmayan hat: son tarama bilgileri gösterilir
+    def test_bagli_olmayan_hat_bos(self):
+        # Bağlı olmayan hatta beyin gösterilmez (eskiden geliştiricinin aracının son taraması gösteriliyordu)
         uyg = self.sunucu.Uygulama()
         d = uyg.anlik()
         self.assertFalse(d["hatlar"]["govde"]["canli"])
-        self.assertEqual(d["hatlar"]["govde"]["moduller"][0]["kaynak"], "son_tarama")
-        self.assertEqual(len(d["hatlar"]["hizli"]["moduller"]), 4)
+        self.assertEqual(d["hatlar"]["govde"]["moduller"], [])
+        self.assertEqual(d["hatlar"]["hizli"]["moduller"], [])
+        self.assertNotIn("son_tarama_tarihi", d)
 
 
 if __name__ == "__main__":

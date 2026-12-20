@@ -166,8 +166,9 @@ OBD_PIDLER = {
 YAKIT_SISTEMI = {0: "-", 1: "açık döngü (ısınma)", 2: "kapalı döngü", 4: "açık döngü (yük / yakıt kesme)",
                  8: "açık döngü (arıza)", 16: "kapalı döngü (O2 arızalı)"}
 
-# ---------------------------------------------------------------- son bilinen tarama (21.10.2026)
-# Adaptör o hatta bağlı değilken arayüzde bu bilgiler "son okunan" olarak gösterilir.
+# ---------------------------------------------------------------- simülatör beyin verileri
+# Fiat Punto Evo'da 21.10.2026'da okunan beyinler (seri ve şasi numaraları maskeli). Sadece simülatör (sahte.py)
+# kullanır: otomatik testlerde beyinler bu kimlik ve hata kodlarıyla cevap verir. Arayüzde gösterilmez.
 SON_TARAMA_TARIHI = "21.10.2026 19:04–19:16"
 
 

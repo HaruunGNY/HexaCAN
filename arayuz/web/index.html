@@ -31,9 +31,8 @@
       <div class="kart-bas"><h2>Adaptör</h2><span id="baglanti-durum" class="etiket"></span></div>
       <p id="baglanti-mesaj" class="soluk"></p>
       <div class="dugmeler">
-        <select id="port-sec"><option value="">Otomatik (COM23 / ilk FTDI)</option></select>
+        <select id="port-sec"><option value="">Otomatik (ilk FTDI)</option></select>
         <button id="d-baglan" class="ana">Bağlan</button>
-        <button id="d-demo">Demo (simülatör)</button>
         <button id="d-kes">Bağlantıyı kes</button>
         <button id="d-hat-bul">Hatları yeniden bul</button>
         <button id="d-kayit">Kaydı başlat</button>
@@ -104,7 +103,7 @@
         <span class="soluk kucuk" id="k-ozet"></span>
         <button data-karisim="sifirla" style="margin-left:auto">Ölçümü sıfırla</button></div>
       <div class="tablo-kap"><table class="izleyici-tablo k-tablo">
-        <thead><tr><th>Bölge</th><th>LPG</th><th>Benzin</th><th>LPG − benzin</th><th id="k-ref-bas"></th></tr></thead>
+        <thead><tr><th>Bölge</th><th>LPG</th><th>Benzin</th><th>LPG − benzin</th></tr></thead>
         <tbody id="k-bolgeler"></tbody></table></div>
       <p class="soluk kucuk">Ayar değişince "Ölçümü sıfırla"ya bas, sonra aynı bölgeleri yeniden ölç. Bir bölgenin hükmü için en az 15 örnek gerekir.</p>
     </div>
@@ -113,11 +112,6 @@
       <div class="kart-bas"><h2>Ustaya söylenecekler</h2></div>
       <ul id="k-yorumlar" class="ozet-liste"></ul>
       <p class="soluk kucuk">Bu cümleler ölçümden çıkan yönlendirmedir, kesin teşhis değildir.</p>
-    </div>
-
-    <div id="k-demo" class="kart gizli">
-      <div class="kart-bas"><h2>Simülatör senaryosu</h2><span class="soluk kucuk">Araç bağlı değil, değerler uydurma. Sürüş döngüsü dakikada bir döner: rölanti, yüksüz gaz, hafif ve orta yük.</span></div>
-      <div class="secmeli" id="k-senaryolar"></div>
     </div>
 
     <p class="soluk kucuk">Bu ekran motor beynine OBD sorusu sorar. Araçta OBD'den soru soran başka bir cihaz (ör. OBD'li LPG beyni) varsa ölçüm bitince adaptörü çıkar: hatta iki soru soran olması onu susturabilir. <span id="k-dosya"></span></p>

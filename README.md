@@ -29,7 +29,7 @@ bulunduğu hızlı hat ile gösterge, klima, radyo ve park sensörünün bulundu
 | Parça | Klasör | Çalıştığı yer | Ne yapar |
 |---|---|---|---|
 | **Adaptör yazılımı** | [`firmware/`](firmware) | STM32F407 Discovery + 2 × MCP2515 | Kartı **aynı anda iki kanallı** bir USB CAN adaptörüne çevirir (500 kbit/s hızlı CAN, 50 kbit/s gövde CAN'i). Tek seri portta SLCAN konuşur. Sadece dinleme ve korumalı gönderme modu. |
-| **Masaüstü web arayüzü** | [`arayuz/`](arayuz) | Windows / Linux'ta Python 3, herhangi bir tarayıcı | Adaptörle konuşur: iki hattın canlı trafiği, UDS ile beyin keşfi ve hata kodları, canlı motor verileri, yakıt karışımı analizi, CAN izleyici, işaretli kayıt. Simülatörü sayesinde donanımsız da çalışır. |
+| **Masaüstü web arayüzü** | [`arayuz/`](arayuz) | Windows / Linux'ta Python 3, herhangi bir tarayıcı | Adaptörle konuşur: iki hattın canlı trafiği, UDS ile beyin keşfi ve hata kodları, canlı motor verileri, yakıt karışımı analizi, CAN izleyici, işaretli kayıt. |
 | **Komut satırı araçları** | [`araclar/`](araclar) | Python 3 | Derin beyin taraması, pasif hat kaydı, uzun sürüş kayıtları (CSV). |
 
 ```
@@ -38,29 +38,15 @@ bulunduğu hızlı hat ile gösterge, klima, radyo ve park sensörünün bulundu
                                                                └─SPI─► MCP2515 ─► gövde CAN  50 kbit/s (pin 1/9)
 ```
 
-Masaüstü arayüzü ve araçlar HexaCAN adaptörüyle ya da donanımsız demo modunda çalışır.
-
 ### Hızlı başlangıç
 
-**Donanımsız (demo)**
-
-```bash
-pip install -r requirements.txt
-python arayuz/sunucu.py --demo
-```
-
-Tarayıcı http://127.0.0.1:8765 adresinde simülatörle açılır: iki hatta kayıtlı trafik oynatılır, beyinler teşhis
-sorularına cevap verir.
-
-**Adaptörle**
-
 1. Adaptör yazılımını derleyip yükle (bağlantı şeması ve adımlar: [`firmware/README.md`](firmware/README.md)).
-2. Adaptörü USB ile bilgisayara, OBD fişiyle araca bağla, kontağı aç.
-3. `python arayuz/sunucu.py` çalıştır (Windows'ta `arayuz.bat`). Seri port otomatik bulunur (ilk FTDI cihazı) ya da
-   `--port COM5` ile verilir.
+2. Python bağımlılığını kur: `pip install -r requirements.txt`
+3. Adaptörü USB ile bilgisayara, OBD fişiyle araca bağla, kontağı aç.
+4. `python arayuz/sunucu.py` çalıştır (Windows'ta `arayuz.bat`). Tarayıcı http://127.0.0.1:8765 adresinde açılır.
+   Seri port otomatik bulunur (ilk FTDI cihazı) ya da `--port COM5` ile verilir.
 
-Seçenekler: `--demo`, `--tek` (simülatörde tek kanal), `--adres 8765` (web portu), `--tarayici-acma` (tarayıcıyı
-açma).
+Seçenekler: `--port COM5`, `--adres 8765` (web portu), `--tarayici-acma` (tarayıcıyı açma).
 
 ### Masaüstü arayüzü
 
@@ -81,7 +67,7 @@ Bütün araçlar `raporlar/` klasörüne CSV / JSON yazar (otomatik oluşur, git
 
 | Komut | Ne yapar |
 |---|---|
-| `python araclar/derin_tara.py` | İki hatta derin tarama: bütün teşhis adresleri, yayın soruları, 11 bit kimlikler, her beynin hata kodları ve veri adresleri. Kaldığı yerden devam eder. `--demo`, `--kanal 2`, `--adim adres,kodlar` |
+| `python araclar/derin_tara.py` | İki hatta derin tarama: bütün teşhis adresleri, yayın soruları, 11 bit kimlikler, her beynin hata kodları ve veri adresleri. Kaldığı yerden devam eder. `--kanal 2`, `--adim adres,kodlar` |
 | `python araclar/pasif_dinle.py` | İki hattı sadece dinleyerek kaydeder (hatta hiçbir şey göndermez). Tanınmayan her kimliği bildirir; ör. motor beynine soru soran başka bir cihaz. |
 | `python araclar/tam_kayit.py` | Uzun sürüş kaydı: hızlı hattan motor verileri, gövde hattının bütün trafiği ayrı dosyada. |
 | `python araclar/lpg_kayit.py` | Benzin ↔ LPG geçiş denemeleri için hızlı kayıt. `--hizli` ile saniyede ~8 satır. |
@@ -103,8 +89,8 @@ istek `18DA<adres>F1`, cevap `18DAF1<adres>`.
 - Masaüstü araçları **sadece okuma** istekleri gönderir (izin listesi: [`arayuz/teshis.py`](arayuz/teshis.py)):
   yazma, kodlama, rutin ya da kilit açma yok.
 - Hata kodu silme ayrı bir işlemdir; onay ister ve sadece motor dururken yapılır.
-- Hat tespiti her zaman sadece dinleme modunda yapılır. Teşhis için kullanılan gönderme modu korumalıdır: ilk CAN
-  hatasında yazılım dinleme moduna döner. Sadece dinlemede kalmak için "Bağlanınca otomatik teşhis" kutusunu kaldır.
+- Hat tespiti her zaman sadece dinleme modunda yapılır. Teşhis için kullanılan gönderme modu korumalıdır: adaptörün
+  ilk gönderim hatasında ya da hatta alım hataları birikince yazılım dinleme moduna döner. Sadece dinlemede kalmak için "Bağlanınca otomatik teşhis" kutusunu kaldır.
 
 ### Yol haritası
 
@@ -115,13 +101,13 @@ istek `18DA<adres>F1`, cevap `18DAF1<adres>`.
 ### Geliştirme
 
 ```bash
-cd arayuz && python -m unittest test_arayuz     # masaüstü arayüzü + simülatör: 47 test
+cd arayuz && python -m unittest test_arayuz     # masaüstü arayüzü, simülatörle (araç gerekmez): 49 test
 ```
 
 ```
 arayuz/      sunucu.py (HTTP sunucu), adaptor.py (SLCAN sürücüsü), teshis.py (UDS / OBD), karisim.py (karışım),
-             deney.py (tarama, kayıt), sahte.py (simülatör), bilgi.py (araç bilgi tabanı), web/ (arayüz)
-  ornek/     simülatörün kullandığı kayıtlı hat trafiği
+             deney.py (tarama, kayıt), sahte.py (testler için araç simülatörü), bilgi.py (araç bilgi tabanı), web/ (arayüz)
+  ornek/     testlerde simülatörün kullandığı kayıtlı hat trafiği
 araclar/     komut satırı araçları
 firmware/    STM32CubeIDE projesi: Core/Src/slcan_mcp.c (SLCAN, iki kanal), Core/Src/mcp2515.c (sürücü), obd2.ioc
 docs/img/    ekran görüntüleri
@@ -144,7 +130,7 @@ body computer, and the body bus with the instrument cluster, climate panel, radi
 | Part | Folder | Runs on | What it does |
 |---|---|---|---|
 | **Adapter firmware** | [`firmware/`](firmware) | STM32F407 Discovery + 2 × MCP2515 | Turns the board into a USB CAN adapter with **two channels at once** (500 kbit/s fast CAN and 50 kbit/s body CAN). Speaks SLCAN over one serial port. Listen-only and protected transmit modes. |
-| **Desktop web interface** | [`arayuz/`](arayuz) | Python 3 on Windows / Linux, any browser | Talks to the adapter: live traffic on both buses, ECU discovery and trouble codes over UDS, live engine data, fuel-mixture analysis, CAN monitor, marked recordings. Built-in simulator, so it runs without hardware. |
+| **Desktop web interface** | [`arayuz/`](arayuz) | Python 3 on Windows / Linux, any browser | Talks to the adapter: live traffic on both buses, ECU discovery and trouble codes over UDS, live engine data, fuel-mixture analysis, CAN monitor, marked recordings. |
 | **Command-line tools** | [`araclar/`](araclar) | Python 3 | Deep ECU scan, passive bus logging and long drive recordings to CSV. |
 
 ```
@@ -153,29 +139,15 @@ body computer, and the body bus with the instrument cluster, climate panel, radi
                                                               └─SPI─► MCP2515 ─► body CAN  50 kbit/s (pins 1/9)
 ```
 
-The desktop interface and tools run with the HexaCAN adapter, or without hardware in demo mode.
-
 ### Quick start
 
-**Without hardware (demo)**
-
-```bash
-pip install -r requirements.txt
-python arayuz/sunucu.py --demo
-```
-
-The browser opens at http://127.0.0.1:8765 with a simulated adapter: two buses replaying recorded traffic and ECUs
-that answer diagnostic requests.
-
-**With the adapter**
-
 1. Build and flash the firmware ([`firmware/README.md`](firmware/README.md) has the wiring and steps).
-2. Connect the adapter to the PC over USB and to the car's OBD port, ignition on.
-3. Run `python arayuz/sunucu.py` (Windows: `arayuz.bat`). The serial port is found automatically
-   (first FTDI device) or set with `--port COM5`.
+2. Install the Python dependency: `pip install -r requirements.txt`
+3. Connect the adapter to the PC over USB and to the car's OBD port, ignition on.
+4. Run `python arayuz/sunucu.py` (Windows: `arayuz.bat`). The browser opens at http://127.0.0.1:8765.
+   The serial port is found automatically (first FTDI device) or set with `--port COM5`.
 
-Options: `--demo`, `--tek` (simulator with one channel only), `--adres 8765` (web port), `--tarayici-acma`
-(don't open the browser).
+Options: `--port COM5`, `--adres 8765` (web port), `--tarayici-acma` (don't open the browser).
 
 ### Desktop interface
 
@@ -196,7 +168,7 @@ All tools write CSV / JSON into `raporlar/` (created automatically, ignored by g
 
 | Command | What it does |
 |---|---|
-| `python araclar/derin_tara.py` | Deep scan of both buses: all diagnostic addresses, broadcast requests, 11-bit IDs, trouble codes and data identifiers of every ECU. Resumes where it stopped. `--demo`, `--kanal 2`, `--adim adres,kodlar` |
+| `python araclar/derin_tara.py` | Deep scan of both buses: all diagnostic addresses, broadcast requests, 11-bit IDs, trouble codes and data identifiers of every ECU. Resumes where it stopped. `--kanal 2`, `--adim adres,kodlar` |
 | `python araclar/pasif_dinle.py` | Listen-only logging of both buses (nothing is transmitted). Reports every unknown ID, e.g. another device querying the engine ECU. |
 | `python araclar/tam_kayit.py` | Long drive recording: engine data on fast CAN, full body CAN traffic in a separate file. |
 | `python araclar/lpg_kayit.py` | Fast recording for petrol ↔ LPG switch-over tests. `--hizli` for ~8 rows per second. |
@@ -219,7 +191,7 @@ request `18DA<addr>F1`, response `18DAF1<addr>`.
   coding, routines or security access.
 - Clearing trouble codes is a separate action that needs confirmation and the engine off.
 - Bus detection always runs in listen-only mode. The transmit mode used for diagnostics is protected: the firmware
-  drops back to listen-only on the first CAN error. Untick "Bağlanınca otomatik teşhis" to stay listen-only.
+  drops back to listen-only on its first transmit error or when receive errors pile up. Untick "Bağlanınca otomatik teşhis" to stay listen-only.
 
 ### Roadmap
 
@@ -230,7 +202,7 @@ request `18DA<addr>F1`, response `18DAF1<addr>`.
 ### Development
 
 ```bash
-cd arayuz && python -m unittest test_arayuz     # desktop interface + simulator: 47 tests
+cd arayuz && python -m unittest test_arayuz     # desktop interface, against a simulator (no car needed): 49 tests
 ```
 
 The project structure is listed in the Turkish section above. Source code, comments and the user interface are in

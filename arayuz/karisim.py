@@ -33,10 +33,6 @@ ISINMIS_SU = 70      # °C
 KAPALI_DONGU = 2     # OBD 03 yakıt sistemi durumu
 YAKITLAR = {"lpg": "LPG", "benzin": "Benzin"}
 
-# 29.10.2026 12:59 kaydının (yeni Atiker, OBD kapalı, ayar öncesi) bu modülle hesaplanmış sonucu: önce / sonra karşılaştırması
-REFERANS_ETIKET = "29.10 ölçümü"
-REFERANS = {"rolanti": -12.7, "yuksuz": 15.7, "hafif": 24.3, "orta": 40.2}
-
 
 def bolge_bul(devir, map_):
     if devir is None or map_ is None:
@@ -237,7 +233,7 @@ class Karisim:
         with self.kilit:
             bolgeler = []
             for kod, ad, *_ in BOLGELER:
-                x = {"kod": kod, "ad": ad, "referans": REFERANS.get(kod)}
+                x = {"kod": kod, "ad": ad}
                 for y in YAKITLAR:
                     x[y] = self._bolge_ozet(y, kod)
                 l, g = x["lpg"]["ort"], x["benzin"]["ort"]
@@ -248,4 +244,4 @@ class Karisim:
                     "son": s and {k: s[k] for k in ("devir", "stft", "ltft", "o2", "map", "su", "yuk", "hiz", "bolge")},
                     "yas": round(simdi - s["t"], 1) if s else None, "o2": self._o2_ozet(simdi), "bolgeler": bolgeler,
                     "yorumlar": self._yorumlar(bolgeler), "toplam": self.toplam, "gecerli": self.gecerli,
-                    "dosya": self.dosya_yolu, "referans_etiket": REFERANS_ETIKET, "sinir": SINIR, "cok_sinir": COK_SINIR}
+                    "dosya": self.dosya_yolu, "sinir": SINIR, "cok_sinir": COK_SINIR}

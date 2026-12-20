@@ -66,6 +66,8 @@ class TeshisIsci:
         self.obd_yakit_zaman = 0
         self.obd_sira = 0
         self.obd_deneme = 0
+        self._ayar_sayac = 0             # kanalın ayar modunda görüldüğü ardışık durum okuması
+        self._yeniden_acilis = []        # kendiliğinden sıfırlanan kanalın yeniden açılma zamanları
         self.calisiyor = True
         self.is_parcacigi = threading.Thread(target=self._dongu, daemon=True)
         self.is_parcacigi.start()
@@ -128,6 +130,7 @@ class TeshisIsci:
                 if time.time() - son_durum > 2 and self.kanal.mod != "kapali":
                     self.kanal.durum_oku()
                     son_durum = time.time()
+                    self._sessiz_kanal_denetle()
                 try:
                     is_, arg = self.isler.get(timeout=0.05)
                 except queue.Empty:
@@ -147,6 +150,30 @@ class TeshisIsci:
                 if self.calisiyor and self.kanal.adaptor.calisiyor:
                     self.olay(f"Kanal {self.kanal.no}: teşhis hatası: {e}", "hata")
                 time.sleep(0.2)
+
+    def _sessiz_kanal_denetle(self):
+        """Kanal açık sanılırken MCP2515 ayar moduna düşmüşse (CANSTAT 0x80) hiç çerçeve gelmez ve ekran donar.
+        Araçta, motor çalışırken başka bir cihaz (OBD'li LPG beyni) da motor beynine soru sorarken görüldü.
+        Kanal sadece dinleme modunda yeniden açılır; teşhis için kullanıcı tekrar Teşhis'e basar."""
+        ayarda = self.kanal.mod in ("teshis", "dinleme") and self.kanal.durum.get("canstat", "")[:1] == "8"
+        # Arka arkaya iki okumada (~4 sn) görülmeli: mod değiştirilirken kanal bir an ayar modundan geçer
+        self._ayar_sayac = self._ayar_sayac + 1 if ayarda else 0
+        if self._ayar_sayac >= 2:
+            self._ayar_sayac = 0
+            onceki = self.kanal.mod
+            self.obd_aktif = False
+            # Koruma olayı değil (o zaman mod "dinleme" olur ve !K gelir): MCP2515 kendiliğinden sıfırlanmış. Kablolar
+            # arasında seviye dönüştürücü olmadığından SPI arada bir bit kaçırıyor; bozulan bir komut çipi
+            # sıfırlayabiliyor (19.12.2026, motor çalışırken). Kanal önceki modunda açılır; çok sık olursa dinlemede kalır.
+            simdi = time.time()
+            self._yeniden_acilis = [t for t in self._yeniden_acilis if simdi - t < 300] + [simdi]
+            mod = onceki if len(self._yeniden_acilis) <= 5 else "dinleme"
+            self.olay(f"Kanal {self.kanal.no}: adaptördeki CAN çipi kendiliğinden sıfırlanmış, kanal "
+                      f"{'teşhis' if mod == 'teshis' else 'sadece dinleme'} modunda yeniden açılıyor"
+                      + (" (5 dakikada 5'ten fazla oldu, teşhis için Teşhis'e tekrar bas)" if mod != onceki else ""),
+                      "uyari")
+            self.kanal.mod_degistir(mod)
+            self.kanal.durum = {}
 
     def _istek(self, adres, istek, bekle=0.5):
         assert guvenli_mi(istek), istek
@@ -174,7 +201,20 @@ class TeshisIsci:
         return kimlik
 
     def _dtc_oku(self, adres):
-        for m in self._istek(adres, "1902FF", 1.5):
+        """Önce bütün kayıtlar (19 02 FF). Bazı beyinlerde liste çok uzun: motor beyni akü söküldükten sonra ~100
+        "test tamamlanmadı" kaydıyla 400+ baytlık cevap başlatıp 15. parçada kesiyor, cevap tamamlanmıyor. O zaman
+        sadece gerçek arızalar istenir (19 02 0D: şu an hatalı / bekleyen / kayıtlı), bu cevap kısadır."""
+        for maske in ("FF", "0D"):
+            sonuc = self._dtc_iste(adres, maske)
+            if sonuc is not None:
+                if maske != "FF":
+                    self.olay(f"Kanal {self.kanal.no}: 0x{adres:02X} bütün kayıt listesini tamamlayamadı, "
+                              f"sadece gerçek arızalar okundu")
+                return sonuc
+        return None
+
+    def _dtc_iste(self, adres, maske):
+        for m in self._istek(adres, "1902" + maske, 1.5):
             if len(m) >= 3 and m[0] == 0x59:
                 return [(bilgi.dtc_kod(m[3 + 4 * i], m[4 + 4 * i]), m[5 + 4 * i], m[6 + 4 * i])
                         for i in range((len(m) - 3) // 4)]

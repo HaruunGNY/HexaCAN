@@ -51,12 +51,14 @@ static int kanal;                  /* şu an işlenen kanal: çıktılara '2' ö
  * Geçme koşulu: 29 bit çerçeve ve (id & maske) == (kod & maske); maske varken 11 bit çerçeveler geçmez. */
 static uint32_t suz_kod[KANAL_SAYISI], suz_maske[KANAL_SAYISI];
 
-/* Araç hattına konuşma (normal mod, 'O'). 21.10.2026 denemesinde MCP2515 modülü normal modda neredeyse her
- * çerçevede hata gördü: araçta alım hata sayacı 0.3 sn'de 128'e çıktı ve göstergede uyarı lambası yandı.
- * Normal mod artık KORUMA ile açılıyor: hata sayacı KORUMA_ESIK'e ulaşınca yazılım hemen dinleme moduna döner.
- * 0 yapılırsa normal mod tamamen kapanır. */
+/* Araç hattına konuşma (normal mod, 'O') KORUMA ile açılır: yanlış ayarlı bir adaptör hattı bozmasın diye
+ * hata sayacı eşiğe ulaşınca yazılım hemen dinleme moduna döner. 0 yapılırsa normal mod tamamen kapanır.
+ * TEC (gönderim hatası) adaptörün kendi hatasıdır: ilk artışta korunur. REC (alım hatası) hattaki herhangi bir
+ * cihazın hatasıyla da artar ve her başarılı alımda azalır; hatta soru soran başka bir cihaz (ör. OBD'li LPG
+ * beyni) varken tek bir hata çerçevesi korumayı tetikleyip teşhisi kesiyordu. Bu yüzden REC için eşik yüksek. */
 #define NORMAL_MOD_IZINLI 1
-#define KORUMA_ESIK 1
+#define KORUMA_TEC 1
+#define KORUMA_REC 8
 
 /* ---- UART halkaları ---- */
 #define TXN 8192
@@ -387,13 +389,14 @@ static void kanal_servis(int k)
   static uint32_t sayac;
   kanal_sec(k);
 
-  /* KORUMA: normal modda MCP2515'in alım/gönderim hata sayacı ilk kez artınca hemen dinleme moduna dön.
-   * Böylece adaptör araç hattını en çok birkaç çerçeve boyunca etkileyebilir (21.10.2026'da 0.3 sn
-   * süren hata uyarı lambası yaktırmıştı). Tek bir hatalı SPI okuması tetiklemesin diye iki kez okunur. */
+  /* KORUMA: normal modda gönderim hata sayacı ilk kez artınca (ya da alım hata sayacı KORUMA_REC'e ulaşınca)
+   * hemen dinleme moduna dön. Böylece adaptör araç hattını en çok birkaç çerçeve boyunca etkileyebilir.
+   * Tek bir hatalı SPI okuması tetiklemesin diye iki kez okunur. Geçiş ayar moduna uğramadan yapılır: bekleyen
+   * gönderim varken ayar moduna geçiş gecikip kanal ayar modunda kalabiliyordu (hiç çerçeve alınmıyordu). */
   if (acik[k] == 1) {
     uint8_t rec = mcp_oku(0x1D), tec = mcp_oku(0x1C);
-    if ((rec >= KORUMA_ESIK || tec >= KORUMA_ESIK) && mcp_oku(0x1D) == rec && mcp_oku(0x1C) == tec) {
-      mcp_mod(MCP_MOD_DINLEME);
+    if ((rec >= KORUMA_REC || tec >= KORUMA_TEC) && mcp_oku(0x1D) == rec && mcp_oku(0x1C) == tec) {
+      mcp_dinlemeye_gec();
       acik[k] = 2;
       char b[8] = {'!', 'K', HX[rec >> 4], HX[rec & 0xF], HX[tec >> 4], HX[tec & 0xF], '\r'};
       uart_yaz(b, 7);  /* !K + REC + TEC: koruma devreye girdi, artık sadece dinleniyor */

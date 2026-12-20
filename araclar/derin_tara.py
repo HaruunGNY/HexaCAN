@@ -13,10 +13,9 @@ Adımlar (her kanal için, iki kanal aynı anda):
 Sonuçlar raporlar/derin_tarama.json'a yazılır; yarıda kesilirse (Ctrl+C) kaldığı yerden devam eder.
 Silme / yazma / kodlama / kilit açma soruları kodda engelli (arayuz/teshis.py IZINLI).
 
-  python derin_tara.py                       # COM23 (ya da ilk FTDI), bütün adımlar, bütün kanallar
+  python derin_tara.py                       # ilk FTDI seri port, bütün adımlar, bütün kanallar
   python derin_tara.py --adim adres,yayin    # sadece seçili adımlar
   python derin_tara.py --kanal 2             # sadece kanal 2
-  python derin_tara.py --demo                # araç olmadan simülatörle
 """
 import argparse
 import os
@@ -32,7 +31,6 @@ sys.path.insert(0, os.path.join(KOK, "arayuz"))
 import adaptor as adaptor_mod  # noqa: E402
 import bilgi  # noqa: E402
 import deney  # noqa: E402
-import sahte  # noqa: E402
 
 RAPOR = os.path.join(KOK, "raporlar")
 
@@ -62,7 +60,7 @@ def port_bul(istenen):
     if not ftdi:
         print("FTDI bulunamadı. Takılı portlar: " + (", ".join(f"{p.device} ({p.description})" for p in portlar) or "yok"))
         sys.exit(1)
-    return "COM23" if "COM23" in ftdi else ftdi[0]
+    return ftdi[0]
 
 
 def ozet_yaz(d, yol):
@@ -118,23 +116,18 @@ def ozet_yaz(d, yol):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port")
-    ap.add_argument("--demo", action="store_true")
     ap.add_argument("--adim", default="dinle,adres,yayin,tester,can11,kodlar,veri")
     ap.add_argument("--kanal", default="1,2")
     a = ap.parse_args()
 
     uyg = Uyg()
-    if a.demo:
-        seri, port = sahte.SahteAdaptor("hizli", "govde"), "simülatör"
-    else:
-        import serial
-        port = port_bul(a.port)
-        seri = serial.Serial(port, 1000000, timeout=0.02)
+    import serial
+    port = port_bul(a.port)
+    seri = serial.Serial(port, 1000000, timeout=0.02)
     uyg.olay(f"Port: {port}")
     ad = adaptor_mod.Adaptor(seri, uyg.olay)
     uyg.adaptor = ad
-    # Simülatör sonuçları gerçek araç sonuçlarına karışmasın (devam kaydı da ayrı)
-    d = deney.Deney(uyg, os.path.join(RAPOR, "simulator") if a.demo else RAPOR)
+    d = deney.Deney(uyg, RAPOR)
     try:
         if not ad.baslat():
             uyg.olay("Adaptör cevap vermedi: Discovery USB'si ve FTDI takılı mı?", "hata")

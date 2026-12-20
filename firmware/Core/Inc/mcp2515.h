@@ -30,6 +30,7 @@ void mcp_spi_baslat(int acik_kanal);        /* MX_SPI2_Init'ten sonra; acik_kana
 int mcp_sifirla(void);                       /* 1 = MCP2515 cevap verdi ve ayar modunda */
 int mcp_hiz_ayarla(int slcan_hiz);           /* S0..S8; 0 = bu kristalle desteklenmiyor */
 int mcp_mod(uint8_t mod);                    /* 1 = istenen moda geçti */
+int mcp_dinlemeye_gec(void);                 /* koruma: bekleyen gönderimleri iptal edip doğrudan sadece dinleme */
 int mcp_al(McpCerceve *c);                   /* 1 = çerçeve alındı */
 int mcp_gonder(const McpCerceve *c);         /* 1 = gönderim kuyruğa alındı */
 void mcp_gonderim_denetle(void);             /* takılı kalan gönderimi zaman aşımında iptal eder */
